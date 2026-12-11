@@ -1,0 +1,58 @@
+# Builds the Windows app as one file, ClaudeCarousel.exe (no installer).
+# - Push a tag like v0.1.0: the .exe is attached to a GitHub Release with that name.
+# - "Run workflow" on the Actions tab: the .exe is kept as a download on that run's page.
+
+name: Windows build
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - run: npm ci
+
+      # --no-bundle: only the program itself, no installer.
+      - run: npm run tauri build -- --no-bundle
+
+      - name: Name the file
+        shell: pwsh
+        run: Copy-Item src-tauri/target/release/claude-carousel.exe ClaudeCarousel.exe
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ClaudeCarousel-windows
+          path: ClaudeCarousel.exe
+
+      - name: Attach to the release
+        if: startsWith(github.ref, 'refs/tags/')
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = "${{ github.ref_name }}"
+          gh release view $tag 2>$null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $tag ClaudeCarousel.exe --clobber
+          } else {
+            gh release create $tag ClaudeCarousel.exe --title "Claude Carousel $tag" --notes "Windows: download ClaudeCarousel.exe and run it. No installer needed."
+          }
