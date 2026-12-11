@@ -114,7 +114,10 @@ cd src-tauri && cargo test real_summaries -- --ignored --nocapture   # next step
 
 To install it, drag `Claude Carousel.app` into `/Applications` and open it. On the first run it turns on "Start at login"
 (a LaunchAgent on Mac, the `Run` registry key on Windows); switch it off in the tray menu.
-On Windows, `npm run tauri build` creates an installer in `bundle/nsis/`. The Windows version has to be built on Windows (or in CI).
+Windows: GitHub builds one file, `ClaudeCarousel.exe`, with no installer (`.github/workflows/windows.yml`).
+Pushing a tag like `v0.1.0` attaches it to the GitHub Release with that name; "Run workflow" on the Actions tab
+keeps it as a download on that run's page. Download it and run it. Windows may warn that it is an unknown app
+("More info" → "Run anyway"), because the file is not signed. It needs WebView2, which Windows 10 and 11 already have.
 A `.dmg` (without `--bundles app`) needs permission to control Finder.
 
 ## Code layout
@@ -128,4 +131,5 @@ src-tauri/src/
   state.rs           "Open" / "Later" / "Don't remind" decisions, earlier cards, settings (state.json) + tests
   actions.rs         "Open" a session (claude:// link or terminal)
 src-tauri/icons/     icons; source.svg is the original, the rest are generated with `npx tauri icon`
+.github/workflows/   windows.yml: builds ClaudeCarousel.exe on GitHub
 ```
