@@ -67,12 +67,15 @@ let flipTimer: number | undefined;
 let hovered = false;
 /** You flipped by hand since the window opened: no more auto-flipping. */
 let manual = false;
+/** You pressed Open: stay on this card, no auto-hide, until you decide on a card or close the window. */
+let pinned = false;
 let summaryError: string | null = null;
 
 // ---------- data ----------
 
 async function refresh() {
   const currentKey = slideKey(slides[index]);
+  const wasRecent = slides[index]?.kind === "recent";
   const view = await invoke<View>("get_cards");
   autoHideSec = view.autoHideSec;
   autoFlipSec = view.autoFlipSec;
@@ -85,7 +88,10 @@ async function refresh() {
   ];
   // Stay on the same slide if it is still there.
   const kept = slides.findIndex((s) => slideKey(s) === currentKey);
-  index = kept >= 0 ? kept : Math.min(index, slides.length - 1);
+  if (kept >= 0) index = kept;
+  // A recent card is gone: go to another recent one, never on to the earlier cards.
+  else if (wasRecent) index = index < recentCount ? index : 0;
+  else index = Math.min(index, slides.length - 1);
   render();
 }
 
@@ -214,7 +220,7 @@ function stopAutoFlip() {
 /** Hide by itself unless the mouse is over the card. */
 function startHideTimer() {
   clearTimeout(hideTimer);
-  if (hovered) return;
+  if (hovered || pinned) return;
   let seconds = autoHideSec;
   if (recentCount === 0) seconds = EMPTY_HIDE_SEC;
   else if (!manual && autoFlipSec > 0 && recentCount > 1) {
@@ -225,6 +231,8 @@ function startHideTimer() {
 }
 
 function hide() {
+  pinned = false;
+  hovered = false; // a hidden window may never get "mouseleave"
   clearTimeout(hideTimer);
   stopAutoFlip();
   invoke("hide_window");
@@ -239,8 +247,11 @@ async function act(command: "open_card" | "snooze" | "mark_done") {
   manual = true;
   stopAutoFlip();
   await invoke(command, { id: slide.card.id });
+  pinned = command === "open_card";
   await refresh();
-  startHideTimer();
+  // That was the last recent card: done, close the window.
+  if (command !== "open_card" && recentCount === 0) hide();
+  else startHideTimer();
 }
 
 // ---------- wiring ----------
@@ -287,7 +298,15 @@ window.addEventListener("keydown", (e) => {
 });
 
 listen("cards-changed", refresh);
+listen("hidden", () => {
+  pinned = false;
+});
 listen("shown", async () => {
+  // A reminder while you look at an opened session: don't jump to another card.
+  if (pinned) {
+    await refresh();
+    return;
+  }
   index = 0;
   manual = false;
   await refresh();

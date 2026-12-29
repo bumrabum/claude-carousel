@@ -106,12 +106,17 @@ fn get_cards(shared: tauri::State<'_, Shared>) -> View {
     }
 }
 
+/// Opens the session; the card and the window stay, so you can press "Don't remind" after a look.
 #[tauri::command]
 fn open_card(app: AppHandle, id: String) -> Result<(), String> {
     let card = find_card(&app, &id).ok_or("card not found")?;
     actions::open(&card)?;
-    update_card(&app, &id, |state, card| state.opened(card, now_ms()));
-    hide_window(app);
+    let shared = app.state::<Shared>();
+    let mut g = shared.inner.lock().unwrap();
+    if g.cards.iter().any(|c| c.id == id) {
+        g.state.opened(&card);
+        g.state.save(&shared.state_file);
+    }
     Ok(())
 }
 
@@ -277,6 +282,7 @@ fn toggle_window(app: &AppHandle) {
     let Some(w) = app.get_webview_window(WINDOW) else { return };
     if w.is_visible().unwrap_or(false) {
         let _ = w.hide();
+        let _ = app.emit("hidden", ());
     } else {
         show_window(app);
         let _ = w.set_focus();

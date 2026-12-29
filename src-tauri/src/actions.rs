@@ -36,8 +36,14 @@ fn open_url(url: &str) -> Result<(), String> {
     };
     #[cfg(target_os = "windows")]
     let mut cmd = {
+        // Quote the link ourselves: cmd would treat its `&` as the end of the command,
+        // and Rust only adds quotes around arguments with spaces.
+        use std::os::windows::process::CommandExt;
+        if url.contains('"') {
+            return Err("unexpected character in link".into());
+        }
         let mut c = Command::new("cmd");
-        c.args(["/C", "start", "", url]);
+        c.raw_arg(format!("/C start \"\" \"{url}\""));
         hidden(&mut c);
         c
     };

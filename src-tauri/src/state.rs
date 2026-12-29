@@ -16,7 +16,7 @@ pub struct Settings {
     pub remind_every_min: u64,
     /// Hide the carousel after N seconds without the mouse over it.
     pub auto_hide_sec: u64,
-    /// "Open" and "Later" hide a card for this many minutes.
+    /// "Later" hides a card for this many minutes.
     pub snooze_min: i64,
     /// Global shortcut that shows / hides the carousel. "CommandOrControl" is Cmd on Mac, Ctrl on Windows.
     pub hotkey: String,
@@ -55,7 +55,7 @@ pub struct State {
     /// Card id -> Claude's activity time when you pressed "Don't remind".
     /// The card comes back only if something happens in the session after that.
     pub done: HashMap<String, i64>,
-    /// Card id -> hidden until this time (unix ms), after "Open" or "Later".
+    /// Card id -> hidden until this time (unix ms), after "Later".
     pub snoozed: HashMap<String, i64>,
     /// Cards you opened or hid with "Don't remind", newest first, to flip back through.
     pub history: Vec<Card>,
@@ -93,9 +93,8 @@ impl State {
         self.remember(card);
     }
 
-    /// "Open": hidden for a while like "Later", so a session you only looked at comes back.
-    pub fn opened(&mut self, card: &Card, now: i64) {
-        self.snooze(card, now);
+    /// "Open": the card stays; it is only noted for the earlier cards.
+    pub fn opened(&mut self, card: &Card) {
         self.remember(card);
     }
 
@@ -151,11 +150,18 @@ mod tests {
     }
 
     #[test]
-    fn opened_cards_come_back_after_an_hour() {
+    fn opened_cards_stay_visible() {
         let mut state = State::default();
-        state.opened(&card("code:a", 100), 1_000);
+        state.opened(&card("code:a", 100));
+        assert!(state.is_visible(&card("code:a", 100), 1_000));
+        assert_eq!(state.history.len(), 1);
+    }
+
+    #[test]
+    fn snoozed_cards_come_back_after_an_hour() {
+        let mut state = State::default();
+        state.snooze(&card("code:a", 100), 1_000);
         assert!(!state.is_visible(&card("code:a", 100), 1_000 + 59 * 60_000));
         assert!(state.is_visible(&card("code:a", 100), 1_000 + 61 * 60_000));
-        assert_eq!(state.history.len(), 1);
     }
 }

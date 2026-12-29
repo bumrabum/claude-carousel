@@ -72,10 +72,46 @@ pub struct Paths {
 impl Paths {
     pub fn detect() -> Option<Self> {
         Some(Self {
-            claude_app: dirs::config_dir()?.join("Claude"),
+            claude_app: claude_app_dir()?,
             cli_projects: dirs::home_dir()?.join(".claude").join("projects"),
         })
     }
+}
+
+/// The Claude desktop app's data folder. On Windows the Store-style (MSIX) install keeps it
+/// outside `%APPDATA%\Claude`: in `%LOCALAPPDATA%\Claude-Data\<package>` or the package's
+/// `LocalCache\Roaming\Claude`. Pick the first candidate that has `claude-code-sessions`.
+fn claude_app_dir() -> Option<PathBuf> {
+    let default = dirs::config_dir()?.join("Claude");
+    #[cfg(target_os = "windows")]
+    {
+        let has_sessions = |p: &Path| p.join("claude-code-sessions").is_dir();
+        if has_sessions(&default) {
+            return Some(default);
+        }
+        if let Some(local) = dirs::data_local_dir() {
+            let subdirs = |dir: PathBuf| -> Vec<PathBuf> {
+                fs::read_dir(dir)
+                    .map(|rd| rd.flatten().map(|e| e.path()).filter(|p| p.is_dir()).collect())
+                    .unwrap_or_default()
+            };
+            let mut candidates = subdirs(local.join("Claude-Data"));
+            candidates.extend(
+                subdirs(local.join("Packages"))
+                    .into_iter()
+                    .filter(|p| {
+                        p.file_name()
+                            .and_then(|n| n.to_str())
+                            .is_some_and(|n| n.starts_with("Claude_"))
+                    })
+                    .map(|p| p.join("LocalCache").join("Roaming").join("Claude")),
+            );
+            if let Some(found) = candidates.into_iter().find(|p| has_sessions(p)) {
+                return Some(found);
+            }
+        }
+    }
+    Some(default)
 }
 
 /// Which sessions to look at.

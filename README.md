@@ -12,14 +12,16 @@ small carousel of cards in the top-right corner that flips by itself, so you can
 - On top: where it's from (**Code** = Code tab in the Claude app, **Cowork**, **CLI** = `claude` in a terminal or an IDE),
   **● Waiting** if Claude answered and you haven't come back, the project folder and how long ago.
 - Big buttons at the bottom:
-  - **Open** jumps into the session and hides the card for 1 hour, like Later. Code goes to the session in the Claude app;
+  - **Open** jumps into the session. The card and the carousel stay (no auto-hide) until you press Later,
+    Don't remind or ×, so you can look at the session first and decide after. Code goes to the session in the Claude app;
     CLI opens a new terminal with `claude --resume <id>`.
   - **Later** hides the card for 1 hour.
   - **Don't remind** hides the card until something new happens in the session (you or Claude write there).
   - **Retry** appears only when next steps could not be made (see below).
 
 Sessions waiting for you come first. After the recent sessions come **earlier** cards: the last 20 you opened or
-hid with Don't remind (grey, only **Open**). With no recent sessions the carousel shows "All caught up", and the arrows
+hid with Don't remind (grey, only **Open**). Later or Don't remind on the last recent card closes
+the carousel. If you open it with no recent sessions, it shows "All caught up", and the arrows
 still flip to the earlier cards.
 
 ## Controls
@@ -56,7 +58,8 @@ claude -p --model haiku --output-format json --no-session-persistence --tools ""
 ## Which sessions it reads
 
 Everything is read from local files. All of the folders below are under `~/Library/Application Support/Claude` on Mac
-and `%APPDATA%\Claude` on Windows, except `~/.claude/projects`.
+and `%APPDATA%\Claude` on Windows, except `~/.claude/projects`. If Claude on Windows is a Store-style (MSIX) install,
+the app finds its folder under `%LOCALAPPDATA%\Claude-Data` or `%LOCALAPPDATA%\Packages\Claude_*`.
 
 | Source | Where | "Waiting" means |
 |---|---|---|
@@ -95,7 +98,7 @@ The app's data folder: `~/Library/Application Support/dev.local.claude-carousel/
 - `claudePath` is the full path to `claude` if the app can't find it (empty = look in the usual places and your login shell).
 - `autoFlipSec: 0` turns auto-flip off.
 
-`state.json` also stores which cards you hid with Don't remind (`done`) or with Open / Later (`snoozed`),
+`state.json` also stores which cards you hid with Don't remind (`done`) or with Later (`snoozed`),
 and the earlier cards (`history`).
 Restart the app after editing it. The same folder has `summaries.json` (next steps) and `summaries.log` (failures).
 
@@ -118,6 +121,7 @@ Windows: GitHub builds one file, `ClaudeCarousel.exe`, with no installer (`.gith
 Pushing a tag like `v0.1.0` attaches it to the GitHub Release with that name; "Run workflow" on the Actions tab
 keeps it as a download on that run's page. Download it and run it. Windows may warn that it is an unknown app
 ("More info" → "Run anyway"), because the file is not signed. It needs WebView2, which Windows 10 and 11 already have.
+To build it on a Windows computer instead, follow `BUILD-WINDOWS.md`; `install-windows.ps1` then installs and starts it.
 A `.dmg` (without `--bundles app`) needs permission to control Finder.
 
 ## Code layout
@@ -132,4 +136,6 @@ src-tauri/src/
   actions.rs         "Open" a session (claude:// link or terminal)
 src-tauri/icons/     icons; source.svg is the original, the rest are generated with `npx tauri icon`
 .github/workflows/   windows.yml: builds ClaudeCarousel.exe on GitHub
+BUILD-WINDOWS.md     build from source on Windows, written for Claude Code
+install-windows.ps1  copies the built app to its permanent place on Windows and starts it
 ```
