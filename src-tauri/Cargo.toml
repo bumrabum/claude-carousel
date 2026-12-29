@@ -1,6 +1,6 @@
 [package]
 name = "claude-carousel"
-version = "0.1.0"
+version = "0.1.1"
 description = "Reminds you about Claude sessions waiting for your reply"
 edition = "2021"
 
